@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <base target="_self">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Malaria Cell Detection System</title>
+    <meta name="description" content="AI-Powered Blood Smear Analysis for Early Malaria Diagnosis">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        (function () {
+            const savedTheme = localStorage.getItem('theme');
+            const preferred = savedTheme || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.classList.add(preferred === 'dark' ? 'theme-dark' : 'theme-light');
+        })();
+
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'navy': '#2a1c14',
+                        'navy-light': '#3a281d',
+                        'navy-lighter': '#5a4132',
+                        'clinical-red': '#dc2626',
+                        'clinical-green': '#059669',
+                        'clinical-blue': '#8b5e3c'
+                    },
+                    fontFamily: {
+                        'sans': ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+                    },
+                    boxShadow: {
+                        'clinical': '0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03)',
+                        'clinical-lg': '0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.02)'
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #8b5e3c;
+            --accent-strong: #6f4729;
+            --surface-bg: #f6f1eb;
+            --surface-panel: #fffaf5;
+            --surface-panel-alt: #f3e8dd;
+            --text-main: #2a1c14;
+            --text-muted: #6b5b51;
+            --border-soft: #d8c2af;
+        }
+
+        html.theme-dark {
+            --accent: #c69262;
+            --accent-strong: #a56d42;
+            --surface-bg: #17120f;
+            --surface-panel: #231a15;
+            --surface-panel-alt: #2c2019;
+            --text-main: #f2e7dd;
+            --text-muted: #c4ad99;
+            --border-soft: #5f4737;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top right, rgba(139, 94, 60, 0.18), transparent 40%), var(--surface-bg) !important;
+            color: var(--text-main) !important;
+        }
+        
+        .tab-active {
+            border-bottom: 3px solid var(--accent);
+            color: var(--accent);
+            font-weight: 600;
+        }
+        
+        .drag-over {
+            border-color: var(--accent);
+            background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+        }
+        
+        .spinner {
+            border: 3px solid rgba(0, 0, 0, 0.1);
+            border-radius: 50%;
+            border-top: 3px solid var(--accent);
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .progress-bar {
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+            background-color: #e5e7eb;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            transition: width 0.5s ease-in-out;
+        }
+        
+        .scrollable-table {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .scrollable-table table {
+            min-width: 100%;
+        }
+        
+        .scrollable-table thead th {
+            position: sticky;
+            top: 0;
+            background-color: var(--surface-panel-alt);
+            z-index: 10;
+        }
+
+        header,
+        .bg-white {
+            background-color: color-mix(in srgb, var(--surface-panel) 90%, transparent) !important;
+            border: 1px solid color-mix(in srgb, var(--border-soft) 70%, transparent);
+            backdrop-filter: blur(10px);
+        }
+
+        .bg-gray-50 {
+            background-color: var(--surface-bg) !important;
+        }
+
+        .text-navy,
+        .text-gray-800,
+        .text-gray-700,
+        .text-gray-600 {
+            color: var(--text-main) !important;
+        }
+
+        .text-gray-500,
+        .text-gray-400 {
+            color: var(--text-muted) !important;
+        }
+
+        .border-gray-300,
+        .border-gray-200,
+        .border-b,
+        .border-t {
+            border-color: color-mix(in srgb, var(--border-soft) 70%, transparent) !important;
+        }
+
+        .bg-clinical-blue,
+        .hover\:bg-blue-700:hover,
+        .text-clinical-blue {
+            background-color: var(--accent) !important;
+            color: #fff !important;
+        }
+
+        .hover\:text-clinical-blue:hover {
+            color: var(--accent) !important;
+        }
+
+        .bg-blue-50 {
+            background-color: color-mix(in srgb, var(--accent) 12%, var(--surface-panel)) !important;
+        }
+
+        .border-blue-100 {
+            border-color: color-mix(in srgb, var(--accent) 40%, transparent) !important;
+        }
+
+        .text-blue-800,
+        .text-blue-700,
+        .text-blue-500 {
+            color: var(--accent-strong) !important;
+        }
+
+        #theme-toggle {
+            background: var(--surface-panel-alt);
+            border: 1px solid var(--border-soft);
+            color: var(--text-main);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-50 text-gray-800">
+    <!-- Navigation -->
+    <header class="bg-white shadow-clinical sticky top-0 z-50">
+        <nav class="container mx-auto px-4 py-3">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-clinical-blue text-white p-2 rounded-lg">
+                        <i class="fas fa-microscope text-lg"></i>
+                    </div>
+                    <h1 class="text-xl font-bold text-navy">Malaria Cell Detection System</h1>
+                </div>
+                
+                <ul id="nav-tabs" class="flex space-x-1 md:space-x-6"></ul>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container mx-auto px-4 py-8">
+        <!-- Diagnose Tab Content -->
+        <div id="diagnose-tab" class="tab-content">
+            <!-- Hero Section -->
+            <section class="mb-10">
+                <div class="bg-white rounded-xl shadow-clinical-lg p-6 md:p-8">
+                    <h2 class="text-3xl font-bold text-navy mb-3">Malaria Cell Detection System</h2>
+                    <p class="text-xl text-gray-600 mb-4">AI-Powered Blood Smear Analysis for Early Malaria Diagnosis</p>
+                    <p class="text-gray-700">Upload a microscopic blood smear cell image to instantly detect whether the cell is Parasitized or Uninfected using a deep learning model trained on 27,560 cell images with 96% accuracy.</p>
+                </div>
+            </section>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Left Column: Upload & Preview -->
+                <div class="space-y-8">
+                    <!-- Upload Area -->
+                    <div class="bg-white rounded-xl shadow-clinical p-6">
+                        <h3 class="text-xl font-semibold text-navy mb-4">Upload Cell Image</h3>
+                        <p class="text-gray-600 mb-6">Supported formats: JPG, PNG (max 10MB)</p>
+                        
+                        <div id="upload-area" class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center transition-all duration-300">
+                            <div id="upload-placeholder">
+                                <div class="mb-4">
+                                    <i class="fas fa-cloud-upload-alt text-4xl text-gray-400"></i>
+                                </div>
+                                <p class="text-lg font-medium text-gray-700 mb-2">Drag & drop your image here</p>
+                                <p class="text-gray-500 mb-6">or click to browse files</p>
+                                <input type="file" id="file-input" class="hidden" accept=".jpg,.jpeg,.png">
+                                <button id="browse-btn" class="bg-clinical-blue text-white font-medium py-2 px-6 rounded-lg hover:bg-blue-700 transition-colors">
+                                    Browse Files
+                                </button>
+                            </div>
+                            <div id="image-preview-inline" class="hidden">
+                                <img id="inline-preview-img" src="" alt="Uploaded cell image" class="max-w-full max-h-[300px] mx-auto rounded-lg">
+                                <div class="mt-4 flex justify-center items-center gap-6">
+                                    <span id="filename" class="text-gray-600"></span>
+                                    <button id="clear-image" class="text-gray-500 hover:text-red-600 hidden">
+                                        <i class="fas fa-times mr-1"></i> Clear
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-6">
+                            <p class="text-sm text-gray-500">Example images for testing:</p>
+                            <div id="sample-images" class="flex space-x-4 mt-2"></div>
+                        </div>
+                    </div>
+
+                    <!-- Image Preview -->
+                    <div class="bg-white rounded-xl shadow-clinical p-6 hidden">
+                        <h3 class="text-xl font-semibold text-navy mb-4">Image Preview</h3>
+                        <div id="image-preview" class="border border-gray-200 rounded-lg p-4 min-h-[300px] flex items-center justify-center">
+                            <div class="text-center">
+                                <i class="fas fa-image text-5xl text-gray-300 mb-4"></i>
+                                <p class="text-gray-500">No image uploaded yet</p>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex justify-between items-center"></div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Results -->
+                <div class="space-y-8">
+                    <!-- Results Panel -->
+                    <div class="bg-white rounded-xl shadow-clinical p-6">
+                        <h3 class="text-xl font-semibold text-navy mb-6">Analysis Results</h3>
+                        
+                        <!-- Loading Spinner -->
+                        <div id="loading-spinner" class="hidden flex-col items-center justify-center py-12">
+                            <div class="spinner mb-4"></div>
+                            <p class="text-gray-700 font-medium">Analyzing cell image...</p>
+                            <p class="text-gray-500 text-sm mt-2">This may take a few seconds</p>
+                        </div>
+
+                        <!-- Results Content -->
+                        <div id="results-content" class="hidden">
+                            <!-- Result Badge -->
+                            <div class="mb-8">
+                                <div id="result-badge" class="inline-flex items-center px-4 py-2 rounded-full text-white font-semibold">
+                                    <i class="fas fa-exclamation-triangle mr-2"></i>
+                                    <span>Parasitized</span>
+                                </div>
+                            </div>
+
+                            <!-- Confidence Score -->
+                            <div class="mb-8">
+                                <p class="text-gray-600 mb-2">Confidence Score</p>
+                                <div class="flex items-end">
+                                    <span id="confidence-score" class="text-5xl font-bold text-navy">96.2%</span>
+                                    <span class="text-gray-500 ml-2 mb-2">accuracy</span>
+                                </div>
+                            </div>
+
+                            <!-- Probability Breakdown -->
+                            <div class="space-y-4 mb-8">
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="font-medium text-gray-700">Parasitized Probability</span>
+                                        <span id="parasitized-prob" class="font-semibold text-clinical-red">96.2%</span>
+                                    </div>
+                                    <div class="progress-bar">
+                                        <div id="parasitized-bar" class="progress-fill bg-clinical-red" style="width: 96.2%"></div>
+                                    </div>
+                                </div>
+                                
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="font-medium text-gray-700">Uninfected Probability</span>
+                                        <span id="uninfected-prob" class="font-semibold text-clinical-green">3.8%</span>
+                                    </div>
+                                    <div class="progress-bar">
+                                        <div id="uninfected-bar" class="progress-fill bg-clinical-green" style="width: 3.8%"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Clinical Advisory -->
+                            <div class="bg-blue-50 border border-blue-100 rounded-lg p-4">
+                                <div class="flex">
+                                    <i class="fas fa-stethoscope text-blue-500 mt-1 mr-3"></i>
+                                    <div>
+                                        <h4 class="font-semibold text-blue-800 mb-1">Clinical Advisory</h4>
+                                        <p id="advisory-message" class="text-blue-700">
+                                            This cell shows characteristics consistent with malaria parasite infection. Please consult with a medical professional for confirmation and treatment planning.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Analyze Button -->
+                        <div class="mt-8">
+                            <button id="analyze-btn" class="w-full bg-clinical-blue text-white font-semibold py-3 px-4 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                                <i class="fas fa-search mr-2"></i> Analyze Cell Image
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Model Info -->
+                    <div class="bg-white rounded-xl shadow-clinical p-6">
+                        <h3 class="text-xl font-semibold text-navy mb-4">Model Information</h3>
+                        <div class="space-y-3">
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Model Architecture</span>
+                                <span id="model-architecture" class="font-medium">ResNet50</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Training Dataset</span>
+                                <span id="model-dataset" class="font-medium">Loading...</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Accuracy</span>
+                                <span class="font-medium text-clinical-green">96%</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Last Updated</span>
+                                <span id="model-updated" class="font-medium">Loading...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard Tab Content -->
+        <div id="dashboard-tab" class="tab-content hidden">
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                <div id="stats-cards" class="contents"></div>
+            </div>
+
+            <!-- Charts -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                <!-- Bar Chart -->
+                <div class="bg-white rounded-xl shadow-clinical p-6">
+                    <h3 class="text-xl font-semibold text-navy mb-6">Result Distribution</h3>
+                    <div class="h-64">
+                        <canvas id="distribution-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Line Chart -->
+                <div class="bg-white rounded-xl shadow-clinical p-6">
+                    <h3 class="text-xl font-semibold text-navy mb-6">Confidence Score Trend</h3>
+                    <div class="h-64">
+                        <canvas id="confidence-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Historical Predictions -->
+            <div class="bg-white rounded-xl shadow-clinical p-6 mb-8">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-semibold text-navy">Historical Predictions</h3>
+                    <div class="flex space-x-3">
+                        <button id="export-pdf" class="bg-gray-100 text-gray-700 font-medium py-2 px-4 rounded-lg hover:bg-gray-200 transition-colors">
+                            <i class="fas fa-file-pdf mr-2"></i> Download as PDF
+                        </button>
+                        <button id="export-csv" class="bg-gray-100 text-gray-700 font-medium py-2 px-4 rounded-lg hover:bg-gray-200 transition-colors">
+                            <i class="fas fa-file-csv mr-2"></i> Download as CSV
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="scrollable-table">
+                    <table class="w-full">
+                        <thead>
+                            <tr class="border-b">
+                                <th class="text-left py-3 px-4 text-gray-600 font-semibold">Timestamp</th>
+                                <th class="text-left py-3 px-4 text-gray-600 font-semibold">Filename</th>
+                                <th class="text-left py-3 px-4 text-gray-600 font-semibold">Stored Image</th>
+                                <th class="text-left py-3 px-4 text-gray-600 font-semibold">Result</th>
+                                <th class="text-left py-3 px-4 text-gray-600 font-semibold">Confidence</th>
+                                <th class="text-left py-3 px-4 text-gray-600 font-semibold">Parasitized</th>
+                                <th class="text-left py-3 px-4 text-gray-600 font-semibold">Uninfected</th>
+                            </tr>
+                        </thead>
+                        <tbody id="predictions-table"></tbody>
+                    </table>
+                </div>
+                
+                <div class="mt-6 flex justify-end">
+                    <button id="clear-records" class="bg-red-50 text-red-700 font-medium py-2 px-6 rounded-lg hover:bg-red-100 transition-colors">
+                        <i class="fas fa-trash-alt mr-2"></i> Clear All Records
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-navy text-white py-8 mt-12">
+        <div class="container mx-auto px-4">
+            <div class="text-center">
+                <p class="text-lg font-medium mb-2">Malaria Cell Detection System</p>
+                <p class="text-gray-300 mb-4">Powered by ResNet50 Deep Learning Model</p>
+                <p class="text-gray-400 text-sm">For diagnostic support purposes only</p>
+                <div class="mt-6 pt-6 border-t border-navy-lighter">
+                    <p class="text-gray-400 text-sm">© 2026 Malaria Cell Detection System. This tool is intended to assist healthcare professionals and should not replace clinical judgment.</p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Data Layer
+        const navigationItems = [
+            { "id": "diagnose", "label": "Diagnose", "icon": "fas fa-search", "active": true },
+            { "id": "dashboard", "label": "Dashboard", "icon": "fas fa-chart-bar", "active": false }
+        ];
+
+        const sampleImages = [];
+
+        const statsData = [
+            { "id": "total", "label": "Total Samples Analyzed", "value": "0", "icon": "fas fa-vial", "color": "bg-blue-100 text-clinical-blue" },
+            { "id": "parasitized", "label": "Total Parasitized", "value": "0", "icon": "fas fa-exclamation-triangle", "color": "bg-red-100 text-clinical-red" },
+            { "id": "uninfected", "label": "Total Uninfected", "value": "0", "icon": "fas fa-check-circle", "color": "bg-green-100 text-clinical-green" },
+            { "id": "avg-confidence", "label": "Average Confidence Score", "value": "0.00%", "icon": "fas fa-chart-line", "color": "bg-blue-50 text-clinical-blue" }
+        ];
+
+        const historicalPredictions = [];
+
+        const chartDistributionData = {
+            labels: ["Parasitized", "Uninfected"],
+            datasets: [{
+                label: "Number of Cases",
+                data: [0, 0],
+                backgroundColor: ["#dc2626", "#059669"],
+                borderColor: ["#b91c1c", "#047857"],
+                borderWidth: 1
+            }]
+        };
+
+        const chartConfidenceData = {
+            labels: [],
+            datasets: [{
+                label: "Average Confidence Score",
+                data: [],
+                borderColor: "#8b5e3c",
+                backgroundColor: "rgba(139, 94, 60, 0.14)",
+                fill: true,
+                tension: 0.4
+            }]
+        };
+
+        // Reusable Render Functions
+        function renderNavigation(items) {
+            return items.map(item => `
+                <li>
+                    <button data-tab="${item.id}" class="flex items-center space-x-2 px-3 py-2 rounded-lg transition-colors ${item.active ? 'tab-active bg-blue-50 text-clinical-blue' : 'text-gray-600 hover:text-clinical-blue hover:bg-gray-50'}">
+                        <i class="${item.icon}"></i>
+                        <span>${item.label}</span>
+                    </button>
+                </li>
+            `).join("");
+        }
+
+        function addThemeToggle() {
+            if (document.getElementById('theme-toggle')) return;
+            const navTabs = document.getElementById('nav-tabs');
+            if (!navTabs || !navTabs.parentElement) return;
+
+            const toggle = document.createElement('button');
+            toggle.id = 'theme-toggle';
+            toggle.className = 'ml-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors';
+            toggle.innerHTML = '<i class="fas fa-adjust mr-2"></i><span id="theme-toggle-text"></span>';
+            navTabs.parentElement.appendChild(toggle);
+            toggle.addEventListener('click', toggleTheme);
+            syncThemeUI();
+        }
+
+        function isDarkTheme() {
+            return document.documentElement.classList.contains('theme-dark');
+        }
+
+        function applyTheme(theme) {
+            const root = document.documentElement;
+            root.classList.toggle('theme-dark', theme === 'dark');
+            root.classList.toggle('theme-light', theme !== 'dark');
+            localStorage.setItem('theme', theme);
+            syncThemeUI();
+            updateChartTheme();
+        }
+
+        function toggleTheme() {
+            applyTheme(isDarkTheme() ? 'light' : 'dark');
+        }
+
+        function syncThemeUI() {
+            const label = document.getElementById('theme-toggle-text');
+            if (label) label.textContent = isDarkTheme() ? 'Light Mode' : 'Dark Mode';
+        }
+
+        function updateChartTheme() {
+            const axisColor = isDarkTheme() ? '#c4ad99' : '#6b5b51';
+            const gridColor = isDarkTheme() ? 'rgba(196, 173, 153, 0.2)' : 'rgba(111, 71, 41, 0.2)';
+            chartConfidenceData.datasets[0].borderColor = isDarkTheme() ? '#c69262' : '#8b5e3c';
+            chartConfidenceData.datasets[0].backgroundColor = isDarkTheme() ? 'rgba(198, 146, 98, 0.16)' : 'rgba(139, 94, 60, 0.14)';
+
+            if (distributionChart) {
+                distributionChart.options.scales.y.ticks.color = axisColor;
+                distributionChart.options.scales.y.grid.color = gridColor;
+                distributionChart.options.scales.x.ticks.color = axisColor;
+                distributionChart.update();
+            }
+
+            if (confidenceChart) {
+                confidenceChart.options.scales.y.ticks.color = axisColor;
+                confidenceChart.options.scales.y.grid.color = gridColor;
+                confidenceChart.options.scales.x.ticks.color = axisColor;
+                confidenceChart.update();
+            }
+        }
+
+        function renderSampleImages(images) {
+            if (!images.length) {
+                return '<p class="text-sm text-gray-500">No local sample images configured.</p>';
+            }
+            return images.map(img => `
+                <div class="cursor-pointer group" data-sample="${img.id}">
+                    <div class="border border-gray-200 rounded-lg overflow-hidden">
+                        <img src="${img.url}" alt="${img.alt}" class="w-full h-24 object-cover group-hover:opacity-90 transition-opacity">
+                    </div>
+                    <p class="text-xs text-gray-600 mt-1 text-center">${img.name}</p>
+                </div>
+            `).join("");
+        }
+
+        function renderStatsCards(stats) {
+            return stats.map(stat => `
+                <div class="bg-white rounded-xl shadow-clinical p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="${stat.color} p-3 rounded-lg">
+                            <i class="${stat.icon} text-lg"></i>
+                        </div>
+                        <span class="text-2xl font-bold text-navy">${stat.value}</span>
+                    </div>
+                    <p class="text-gray-600">${stat.label}</p>
+                </div>
+            `).join("");
+        }
+
+        function renderPredictionsTable(predictions) {
+            if (!predictions.length) {
+                return '<tr><td class="py-6 px-4 text-gray-500" colspan="7">No prediction records yet.</td></tr>';
+            }
+            return predictions.map(pred => `
+                <tr class="border-b hover:bg-gray-50">
+                    <td class="py-3 px-4">${pred.timestamp}</td>
+                    <td class="py-3 px-4 font-medium">${pred.filename}</td>
+                    <td class="py-3 px-4">
+                        ${pred.stored_image ? `<a href="/api/images/${pred.stored_image}" target="_blank"><img src="/api/images/${pred.stored_image}" alt="${pred.filename}" class="w-12 h-12 object-cover rounded border"></a>` : '-'}
+                    </td>
+                    <td class="py-3 px-4">
+                        <span class="px-3 py-1 rounded-full text-xs font-medium ${pred.resultClass}">${pred.result}</span>
+                    </td>
+                    <td class="py-3 px-4 font-semibold">${pred.confidenceText}</td>
+                    <td class="py-3 px-4">${pred.parasitizedText}</td>
+                    <td class="py-3 px-4">${pred.uninfectedText}</td>
+                </tr>
+            `).join("");
+        }
+
+        // Chart Initialization Functions
+        function initDistributionChart() {
+            const ctx = document.getElementById('distribution-chart').getContext('2d');
+            return new Chart(ctx, {
+                type: 'bar',
+                data: chartDistributionData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                drawBorder: false
+                            },
+                            ticks: {
+                                stepSize: 200
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function initConfidenceChart() {
+            const ctx = document.getElementById('confidence-chart').getContext('2d');
+            return new Chart(ctx, {
+                type: 'line',
+                data: chartConfidenceData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            min: 90,
+                            max: 100,
+                            grid: {
+                                drawBorder: false
+                            },
+                            ticks: {
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // DOM Elements
+        let currentImage = null;
+        let distributionChart = null;
+        let confidenceChart = null;
+        
+        function toViewPrediction(row) {
+            const confidence = Number(row.confidence || 0) * 100;
+            const parasitized = Number(row.parasitized_prob || 0) * 100;
+            const uninfected = Number(row.uninfected_prob || 0) * 100;
+            return {
+                ...row,
+                confidenceText: `${confidence.toFixed(2)}%`,
+                parasitizedText: `${parasitized.toFixed(2)}%`,
+                uninfectedText: `${uninfected.toFixed(2)}%`,
+                resultClass: row.result === "Parasitized" ? "bg-red-100 text-red-800" : "bg-green-100 text-green-800"
+            };
+        }
+
+        async function fetchJson(url, options = {}) {
+            const response = await fetch(url, options);
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(payload.error || `Request failed: ${response.status}`);
+            }
+            return payload;
+        }
+
+        async function loadSystemInfo() {
+            try {
+                const system = await fetchJson("/api/system");
+                document.getElementById("model-architecture").textContent = system.architecture || "N/A";
+                document.getElementById("model-dataset").textContent = `${(system.dataset_total || 0).toLocaleString()} cell images`;
+                document.getElementById("model-updated").textContent = system.model_last_updated || "N/A";
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        async function loadDashboardData() {
+            const data = await fetchJson("/api/history");
+            const stats = data.stats || { total: 0, parasitized: 0, uninfected: 0, avg_confidence: 0 };
+            const history = (data.history || []).map(toViewPrediction);
+
+            statsData[0].value = Number(stats.total || 0).toLocaleString();
+            statsData[1].value = Number(stats.parasitized || 0).toLocaleString();
+            statsData[2].value = Number(stats.uninfected || 0).toLocaleString();
+            statsData[3].value = `${(Number(stats.avg_confidence || 0) * 100).toFixed(2)}%`;
+
+            historicalPredictions.splice(0, historicalPredictions.length, ...history);
+            chartDistributionData.datasets[0].data = [Number(stats.parasitized || 0), Number(stats.uninfected || 0)];
+
+            const recent = history.slice(0, 10).reverse();
+            chartConfidenceData.labels = recent.map((_, idx) => `${idx + 1}`);
+            chartConfidenceData.datasets[0].data = recent.map(item => Number(item.confidenceText.replace("%", "")));
+
+            document.getElementById("stats-cards").innerHTML = renderStatsCards(statsData);
+            document.getElementById("predictions-table").innerHTML = renderPredictionsTable(historicalPredictions);
+
+            if (distributionChart) distributionChart.update();
+            if (confidenceChart) confidenceChart.update();
+        }
+
+        // Initialize Page
+        document.addEventListener('DOMContentLoaded', async function() {
+            // Render navigation
+            document.getElementById('nav-tabs').innerHTML = renderNavigation(navigationItems);
+            addThemeToggle();
+            
+            // Render sample images
+            document.getElementById('sample-images').innerHTML = renderSampleImages(sampleImages);
+            
+            // Render stats cards
+            document.getElementById('stats-cards').innerHTML = renderStatsCards(statsData);
+            
+            // Render predictions table
+            document.getElementById('predictions-table').innerHTML = renderPredictionsTable(historicalPredictions);
+            
+            // Initialize charts
+            distributionChart = initDistributionChart();
+            confidenceChart = initConfidenceChart();
+            applyTheme(isDarkTheme() ? 'dark' : 'light');
+            
+            // Set up event listeners
+            setupEventListeners();
+            await loadSystemInfo();
+            await loadDashboardData();
+        });
+
+        // Event Listeners Setup
+        function setupEventListeners() {
+            // Tab navigation
+            document.querySelectorAll('[data-tab]').forEach(button => {
+                button.addEventListener('click', function() {
+                    const tabId = this.getAttribute('data-tab');
+                    switchTab(tabId);
+                });
+            });
+
+            // File upload area
+            const uploadArea = document.getElementById('upload-area');
+            const fileInput = document.getElementById('file-input');
+            const browseBtn = document.getElementById('browse-btn');
+            const analyzeBtn = document.getElementById('analyze-btn');
+            const clearImageBtn = document.getElementById('clear-image');
+
+            // Drag and drop events
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, preventDefaults, false);
+            });
+
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, highlight, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, unhighlight, false);
+            });
+
+            function highlight() {
+                uploadArea.classList.add('drag-over');
+            }
+
+            function unhighlight() {
+                uploadArea.classList.remove('drag-over');
+            }
+
+            // Handle dropped files
+            uploadArea.addEventListener('drop', handleDrop, false);
+            
+            function handleDrop(e) {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                handleFiles(files);
+            }
+
+            // Browse button click
+            browseBtn.addEventListener('click', () => fileInput.click());
+            
+            // File input change
+            fileInput.addEventListener('change', function() {
+                handleFiles(this.files);
+            });
+
+            // Sample image click
+            document.querySelectorAll('[data-sample]').forEach(sample => {
+                sample.addEventListener('click', function() {
+                    const sampleId = parseInt(this.getAttribute('data-sample'));
+                    const sampleImg = sampleImages.find(img => img.id === sampleId);
+                    if (sampleImg) {
+                        loadSampleImage(sampleImg);
+                    }
+                });
+            });
+
+            // Clear image button
+            clearImageBtn.addEventListener('click', clearImage);
+
+            // Analyze button
+            analyzeBtn.addEventListener('click', analyzeImage);
+
+            // Export buttons
+            document.getElementById('export-pdf').addEventListener('click', exportPDF);
+            document.getElementById('export-csv').addEventListener('click', exportCSV);
+            
+            // Clear records button
+            document.getElementById('clear-records').addEventListener('click', clearRecords);
+        }
+
+        // Tab Switching
+        function switchTab(tabId) {
+            // Update navigation
+            navigationItems.forEach(item => {
+                item.active = item.id === tabId;
+            });
+            document.getElementById('nav-tabs').innerHTML = renderNavigation(navigationItems);
+            
+            // Update tab content visibility
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.add('hidden');
+            });
+            document.getElementById(`${tabId}-tab`).classList.remove('hidden');
+            
+            // Re-attach event listeners for new navigation buttons
+            document.querySelectorAll('[data-tab]').forEach(button => {
+                button.addEventListener('click', function() {
+                    const tabId = this.getAttribute('data-tab');
+                    switchTab(tabId);
+                });
+            });
+            
+            // Re-initialize charts if switching to dashboard
+            if (tabId === 'dashboard') {
+                setTimeout(() => {
+                    if (distributionChart) distributionChart.destroy();
+                    if (confidenceChart) confidenceChart.destroy();
+                    distributionChart = initDistributionChart();
+                    confidenceChart = initConfidenceChart();
+                }, 100);
+            }
+        }
+
+        // File Handling
+        function handleFiles(files) {
+            if (files.length === 0) return;
+            
+            const file = files[0];
+            const validTypes = ['image/jpeg', 'image/jpg', 'image/png'];
+            
+            if (!validTypes.includes(file.type)) {
+                alert('Please upload a JPG or PNG image file.');
+                return;
+            }
+            
+            if (file.size > 10 * 1024 * 1024) {
+                alert('File size must be less than 10MB.');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                currentImage = {
+                    file: file,
+                    url: e.target.result
+                };
+                displayImagePreview();
+                document.getElementById('analyze-btn').disabled = false;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function loadSampleImage(sample) {
+            currentImage = {
+                file: { name: `${sample.name}.jpg` },
+                url: sample.url
+            };
+            displayImagePreview();
+            document.getElementById('analyze-btn').disabled = false;
+        }
+
+        function displayImagePreview() {
+            const placeholder = document.getElementById('upload-placeholder');
+            const previewInline = document.getElementById('image-preview-inline');
+            const previewImg = document.getElementById('inline-preview-img');
+            const filenameSpan = document.getElementById('filename');
+            const clearBtn = document.getElementById('clear-image');
+
+            placeholder.classList.add('hidden');
+            previewInline.classList.remove('hidden');
+            previewImg.src = currentImage.url;
+            filenameSpan.textContent = currentImage.file.name;
+            clearBtn.classList.remove('hidden');
+        }
+
+        function clearImage() {
+            currentImage = null;
+            document.getElementById('upload-placeholder').classList.remove('hidden');
+            document.getElementById('image-preview-inline').classList.add('hidden');
+            document.getElementById('inline-preview-img').src = '';
+            document.getElementById('filename').textContent = '';
+            document.getElementById('clear-image').classList.add('hidden');
+            document.getElementById('analyze-btn').disabled = true;
+            
+            // Hide results if showing
+            document.getElementById('results-content').classList.add('hidden');
+            document.getElementById('loading-spinner').classList.add('hidden');
+        }
+
+        async function analyzeImage() {
+            if (!currentImage) return;
+            
+            document.getElementById('loading-spinner').classList.remove('hidden');
+            document.getElementById('results-content').classList.add('hidden');
+            document.getElementById('analyze-btn').disabled = true;
+
+            try {
+                const formData = new FormData();
+                formData.append("image", currentImage.file);
+                const response = await fetchJson("/api/predict", { method: "POST", body: formData });
+                const pred = response.prediction;
+                const isParasitized = pred.result === "Parasitized";
+                const confidence = (Number(pred.confidence || 0) * 100).toFixed(2);
+                const parasitizedProb = (Number(pred.parasitized_prob || 0) * 100).toFixed(2);
+                const uninfectedProb = (Number(pred.uninfected_prob || 0) * 100).toFixed(2);
+
+                const resultBadge = document.getElementById('result-badge');
+                const advisoryMessage = document.getElementById('advisory-message');
+                
+                if (isParasitized) {
+                    resultBadge.className = 'inline-flex items-center px-4 py-2 rounded-full text-white font-semibold bg-clinical-red';
+                    resultBadge.innerHTML = '<i class="fas fa-exclamation-triangle mr-2"></i><span>Parasitized</span>';
+                    advisoryMessage.textContent = 'This cell shows characteristics consistent with malaria parasite infection. Please consult with a medical professional for confirmation and treatment planning.';
+                } else {
+                    resultBadge.className = 'inline-flex items-center px-4 py-2 rounded-full text-white font-semibold bg-clinical-green';
+                    resultBadge.innerHTML = '<i class="fas fa-check-circle mr-2"></i><span>Uninfected</span>';
+                    advisoryMessage.textContent = 'No malaria parasites detected in this cell image. However, this result should be considered alongside clinical examination and other diagnostic tests.';
+                }
+                
+                document.getElementById('confidence-score').textContent = `${confidence}%`;
+                document.getElementById('parasitized-prob').textContent = `${parasitizedProb}%`;
+                document.getElementById('uninfected-prob').textContent = `${uninfectedProb}%`;
+                document.getElementById('parasitized-bar').style.width = `${parasitizedProb}%`;
+                document.getElementById('uninfected-bar').style.width = `${uninfectedProb}%`;
+                document.getElementById('results-content').classList.remove('hidden');
+                await loadDashboardData();
+            } catch (error) {
+                alert(error.message || "Prediction failed.");
+            } finally {
+                document.getElementById('loading-spinner').classList.add('hidden');
+                document.getElementById('analyze-btn').disabled = false;
+            }
+        }
+
+        // Export Functions
+        function exportPDF() {
+            window.location.href = "/api/export/pdf";
+        }
+
+        function exportCSV() {
+            window.location.href = "/api/export/csv";
+        }
+
+        async function clearRecords() {
+            if (confirm('Are you sure you want to clear all historical prediction records? This action cannot be undone.')) {
+                try {
+                    await fetchJson("/api/history", { method: "DELETE" });
+                    await loadDashboardData();
+                } catch (error) {
+                    alert(error.message || "Failed to clear records.");
+                }
+            }
+        }
+    </script>
+</body>
+</html>

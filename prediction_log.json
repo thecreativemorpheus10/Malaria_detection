@@ -1,0 +1,38 @@
+[
+  {
+    "filename": "download.jpg",
+    "stored_image": "20260627_071627_download.jpg",
+    "result": "Parasitized",
+    "confidence": 0.999997,
+    "parasitized_prob": 0.999997,
+    "uninfected_prob": 3e-06,
+    "timestamp": "2026-06-27 07:16:28"
+  },
+  {
+    "filename": "20260627_071627_download.jpg",
+    "stored_image": "20260627_071647_20260627_071627_download.jpg",
+    "result": "Parasitized",
+    "confidence": 0.999941,
+    "parasitized_prob": 0.999941,
+    "uninfected_prob": 5.9e-05,
+    "timestamp": "2026-06-27 07:16:47"
+  },
+  {
+    "filename": "20260627_071627_download.jpg",
+    "stored_image": "20260627_095650_20260627_071627_download.jpg",
+    "result": "Parasitized",
+    "confidence": 0.999941,
+    "parasitized_prob": 0.999941,
+    "uninfected_prob": 5.9e-05,
+    "timestamp": "2026-06-27 09:56:51"
+  },
+  {
+    "filename": "20260627_071627_download.jpg",
+    "stored_image": "20260627_095655_20260627_071627_download.jpg",
+    "result": "Parasitized",
+    "confidence": 0.999941,
+    "parasitized_prob": 0.999941,
+    "uninfected_prob": 5.9e-05,
+    "timestamp": "2026-06-27 09:56:55"
+  }
+]

@@ -1,0 +1,6 @@
+flask
+fpdf2
+pandas
+pillow
+torch
+torchvision
